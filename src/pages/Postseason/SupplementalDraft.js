@@ -260,8 +260,18 @@ const SupplementalDraft = () => {
         notification.error({ message: 'Invalid date format' })
         return
       }
-      await privateAPI.post('/postseason/schedule', { scheduledDate: parsed?.toISOString() || null }, attachToken())
+      // The week has to go with it: a league has one supplemental draft order
+      // per postseason week (19, 20, 21, 23) and the date belongs to the one on
+      // screen. Every other control on this card already sends it.
+      await privateAPI.post('/postseason/schedule', {
+        scheduledDate: parsed?.toISOString() || null,
+        week: postseasonState?.currentWeek,
+      }, attachToken())
       notification.success({ message: parsed ? `Draft scheduled for ${parsed.toLocaleString()}` : 'Schedule cleared' })
+      // Nothing else pulls the order back in after this — the socket only
+      // fires on picks and on the live/pause flag — so without this the card
+      // would keep reading "Not set" right after saying the date was saved.
+      if (postseasonState?.currentWeek) await getDraftOrder(postseasonState.currentWeek)
     } catch (err) {
       notification.error({ message: err.response?.data?.message || 'Failed to schedule' })
     }

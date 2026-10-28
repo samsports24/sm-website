@@ -103,7 +103,14 @@ const ScoutReportPage = () => {
     setSearching(true)
     try {
       attachToken()
-      const res = await privateAPI.get(`/player/search?query=${encodeURIComponent(query)}&limit=10`)
+      // /player/search does not exist on the NFL backend — not in router/player.js,
+      // not in app.js, nowhere. Every keystroke here 404'd, the catch below
+      // swallowed it, and the result list stayed empty. Picking a player is the
+      // only way into the purchase, so no scout report could ever be bought.
+      // The global player search that does exist is the one the Rivals pool
+      // uses: GET /nfl-rivals/players/search?q=, which returns
+      // { players, total, page, pages } under data — the shape this already reads.
+      const res = await privateAPI.get(`/nfl-rivals/players/search?q=${encodeURIComponent(query)}&limit=10`)
       setSearchResults(res.data?.data?.players || res.data?.data || [])
     } catch (err) {
       console.error(err)

@@ -28,7 +28,15 @@ const Authentication = () => {
     }
     setResending(true)
     try {
-      await publicAPI.post('/auth/requestEmailCode', { email })
+      // /auth/requestEmailCode is commented out in the backend's router/auth.js,
+      // so this 404'd and the button could only ever report failure. The
+      // controller behind it would not have helped either: requestEmailToken
+      // writes emailVerificationToken (a field verifyAccount does not read) and
+      // its sendMail call is commented out, so it answers "token sent" and sends
+      // nothing. /auth/resend-verification is the live path — it writes
+      // verificationCode, which is the first field verifyAccount checks, and it
+      // actually emails the code. Same body.
+      await publicAPI.post('/auth/resend-verification', { email })
       notification.success({ message: 'Verification code resent to your email', duration: 4 })
     } catch (err) {
       notification.error({

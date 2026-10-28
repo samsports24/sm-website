@@ -110,7 +110,16 @@ export default function FranchisePick() {
   }
 
   const mode = board?.pickMode || 'first_come'
-  const canClaim = mode === 'first_come' && !board?.yourTeam
+  // getTeams answers for ANY league it is asked about, not only a franchise
+  // one, and says which it is in `isFranchiseLeague`. This screen never read
+  // that, so a manager in an ordinary league who reached /franchise-pick (the
+  // route is not gated, only the sidebar entry is) was shown all 32 clubs with
+  // a Claim button on each. The backend now refuses the claim with a 400, so
+  // what he gets is a board of buttons that all fail. Do not offer it where
+  // claiming is impossible. `!== false` on purpose: a backend that does not
+  // send the field must not have its board taken away.
+  const isFranchiseLeague = board?.isFranchiseLeague !== false
+  const canClaim = isFranchiseLeague && mode === 'first_come' && !board?.yourTeam
 
   return (
     <Shell>
@@ -128,7 +137,16 @@ export default function FranchisePick() {
           : 'franchises go to auction'}
       </div>
 
-      {board?.yourTeam ? (
+      {!isFranchiseLeague ? (
+        <div style={{
+          padding: '12px 16px', borderRadius: 10, marginBottom: 18,
+          background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.3)',
+          color: '#FCA5A5', fontSize: 13,
+        }}>
+          This league is not a Franchise Pick league, so there is nothing to claim
+          here. The board below is read-only.
+        </div>
+      ) : board?.yourTeam ? (
         <YourFranchise mine={mine} board={board} />
       ) : (
         <div style={{
