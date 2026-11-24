@@ -20,6 +20,7 @@ import {
 } from '@ant-design/icons'
 import useSoccerLeague from '../../hooks/useSoccerLeague'
 import { privateAPI, attachToken } from '../../../config/constants'
+import { soccer_base_url } from '../../config/constants'
 import './predictor.css'
 
 /* ═══ API-Football league IDs for the 5 soccer leagues ═══ */
@@ -38,8 +39,16 @@ const POINTS = {
   exactScore: 50000,  // exact scoreline bonus
 }
 
-const API_FOOTBALL_KEY = '41e84d22fdba4b127a20890f19105e8b'
-const API_FOOTBALL_BASE = 'https://v3.football.api-sports.io'
+// Fixtures come from our own backend, which is SportMonks-backed.
+//
+// This page used to call API-Football directly from the browser with the key
+// written into this file. Two things wrong with that: the key shipped in the
+// public bundle to every visitor, and the API-Football contract ended in
+// September 2026, so the calls had been returning nothing ever since. The
+// page has been showing an empty fixture list and failing quietly.
+//
+// soccer_base_url is the soccer backend; base_url in the shared config points
+// at the NFL/shared host, which does not serve these.
 
 const Predictor = () => {
   const { league, realLeague, leagueName, leagueFlag, leagueColor, matchweek, season } = useSoccerLeague()
@@ -69,33 +78,38 @@ const Predictor = () => {
 
   /* ── Fetch real fixtures from API-Football ── */
   const fetchFixtures = useCallback(async () => {
-    if (!apiLeagueId) return
+    // Guarded on realLeague now, not apiLeagueId: the competition key is what
+    // our route takes, and a page that has one but not the other would have
+    // bailed out for the wrong reason.
+    if (!realLeague || !currentWeek) return
     setLoading(true)
     try {
       const resp = await fetch(
-        `${API_FOOTBALL_BASE}/fixtures?league=${apiLeagueId}&season=${apiSeason}&round=Regular Season - ${currentWeek}`,
-        { headers: { 'x-apisports-key': API_FOOTBALL_KEY } }
+        `${soccer_base_url}/api/v1/fixtures/matchweek/${encodeURIComponent(realLeague)}/${currentWeek}?season=${apiSeason}`
       )
       const json = await resp.json()
-      const matches = (json.response || []).map(f => ({
-        id: f.fixture.id,
-        date: f.fixture.date,
-        status: f.fixture.status.short,
-        statusLong: f.fixture.status.long,
+      // Our route already decides isFinished and isLive, so the status
+      // string is not re-interpreted here; two places deciding what "FT"
+      // means is how they come to disagree.
+      const matches = (json.data || []).map(f => ({
+        id: f.id,
+        date: f.date,
+        status: f.status,
+        statusLong: f.status,
         homeTeam: {
-          id: f.teams.home.id,
-          name: f.teams.home.name,
-          logo: f.teams.home.logo,
+          id: f.homeTeam?.name,
+          name: f.homeTeam?.name,
+          logo: f.homeTeam?.logo,
         },
         awayTeam: {
-          id: f.teams.away.id,
-          name: f.teams.away.name,
-          logo: f.teams.away.logo,
+          id: f.awayTeam?.name,
+          name: f.awayTeam?.name,
+          logo: f.awayTeam?.logo,
         },
-        homeGoals: f.goals.home,
-        awayGoals: f.goals.away,
-        isFinished: ['FT', 'AET', 'PEN'].includes(f.fixture.status.short),
-        isLive: ['1H', '2H', 'HT', 'ET', 'BT', 'P'].includes(f.fixture.status.short),
+        homeGoals: f.homeGoals,
+        awayGoals: f.awayGoals,
+        isFinished: f.isFinished,
+        isLive: f.isLive,
       }))
       // Sort: live first, then by date
       matches.sort((a, b) => {
@@ -110,7 +124,7 @@ const Predictor = () => {
     } finally {
       setLoading(false)
     }
-  }, [apiLeagueId, apiSeason, currentWeek])
+  }, [realLeague, apiSeason, currentWeek])
 
   useEffect(() => { fetchFixtures() }, [fetchFixtures])
 
