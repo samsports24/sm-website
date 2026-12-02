@@ -1473,7 +1473,14 @@ const GameRulesTab = ({ currentLeague }) => {
 
               {/* Action buttons */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {expansionDraft.status === 'pending' && (
+                {/* Also shown during 'protection_phase'. An expansion draft now OPENS
+                    in that status (it used to open 'pending' and could never leave it,
+                    because only an approved cast-vote moved it on and nothing here calls
+                    that endpoint). Gating this button on 'pending' alone would have hidden
+                    the vote from every new draft. The two run side by side: the protection
+                    deadline is already ticking, and the vote only adjusts how many players
+                    each team may keep. */}
+                {(expansionDraft.status === 'pending' || expansionDraft.status === 'protection_phase') && (
                   <Button type='primary' loading={expansionSaving} onClick={handleStartProtectionVote}>
                     Start Protection Vote
                   </Button>
