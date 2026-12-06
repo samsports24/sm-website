@@ -254,10 +254,14 @@ const RosterBoard = () => {
     return { years, map }
   }, [picks, isOwnTeam, setting?.season, team])
 
-  const budget = roster?.currentyearsalarycap
-  const budgetTxt = budget != null ? `$${(Number(budget) / 1_000_000).toFixed(1)}M` : '—'
-  const samPoints = team?.samPoints ?? team?.sam_points ?? user?.samPoints
-  const samTxt = samPoints != null ? Number(samPoints).toLocaleString() : '—'
+  // "!= null" lets through "", {} and NaN, and Number("") is 0 while
+  // Number({}) is NaN — which is how this rendered "$NaNM" on a team whose cap
+  // had never been set. Ask whether the number is a number, not whether the
+  // field exists.
+  const budgetNum = Number(roster?.currentyearsalarycap)
+  const budgetTxt = Number.isFinite(budgetNum) ? `$${(budgetNum / 1_000_000).toFixed(1)}M` : '—'
+  const samNum = Number(team?.samPoints ?? team?.sam_points ?? user?.samPoints)
+  const samTxt = Number.isFinite(samNum) ? samNum.toLocaleString() : '—'
   const record = `${score.win ?? 0} - ${score.lose ?? 0}`
   const leagueName = team?.league?.name || team?.leagueName || setting?.league?.name || 'Sam Football League'
 

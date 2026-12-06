@@ -15,7 +15,7 @@ const Payoptions = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const {
-    myamount, mysampoints, fromRivals: stateFromRivals,
+    myamount, mysampoints, fromRivals: stateFromRivals, tierId,
     netPrice, vatAmount, vatRate,
   } = location.state || {}
   const fromRivals = stateFromRivals || new URLSearchParams(location.search).get('from') === 'rivals'
@@ -36,8 +36,13 @@ const Payoptions = () => {
       return
     }
 
+    // tierId is what the server prices from. amount and mysampoints stay
+    // so an older build of this page keeps working; the server takes them
+    // only as a pair that matches a real tier. userId is ignored now - the
+    // buyer comes from the token.
     const payload = {
       userId,
+      tierId,
       amount: Math.round(myamount * 100),
       mysampoints,
       fromRivals: fromRivals || false,

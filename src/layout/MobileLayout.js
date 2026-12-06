@@ -1,5 +1,6 @@
 import { Layout } from 'antd'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { useSelector } from 'react-redux'
 import {
   PiHouse,
   PiBriefcase,
@@ -32,12 +33,21 @@ import MobileBottomNav from '../components/MobileBottomNav'
 const { Content } = Layout
 
 const MobileLayout = ({ active, children }) => {
+  // Franchise Pick has no roster and no draft; taking a club is the whole game,
+  // so the one screen that matters has to be in the drawer too, not just on
+  // desktop.
+  const _league = useSelector((s) => s.league?.currentLeague)
+  const _userLeague = useSelector((s) => s.user?.userDetails?.team?.currentLeague)
+  const _picked = (_league && !Array.isArray(_league) ? _league : null) || _userLeague
+  const isFranchisePick = _picked?.leagueMode === 'franchise_pick'
+
   const navigate = useNavigate()
   const location = useLocation()
 
   // Flat bottom-bar destinations mirroring the Dynasty main menu.
   const bottomNavItems = [
     { label: 'Home', icon: <PiHouse />, path: '/homepage' },
+    ...(isFranchisePick ? [{ label: 'My Franchise', icon: <PiTrophy />, path: '/franchise-pick' }] : []),
     { label: 'Front Office', icon: <PiBriefcase />, path: '/front-office' },
     { label: 'Dashboard', icon: <PiGauge />, path: '/dashboard' },
     { label: 'Roster', icon: <PiUsersThree />, path: '/player-roster' },
@@ -62,7 +72,19 @@ const MobileLayout = ({ active, children }) => {
     { label: 'Rules', icon: <PiBookOpen />, path: '/rule-book' },
   ]
 
-  const items = bottomNavItems.map((it) => ({
+  // Same rule as the desktop menu: Franchise Pick has no roster and no draft,
+  // so the screens that work one are not offered. Stadium, Standings, Live
+  // Scoring, Playoffs and GM Challenge stay.
+  // Franchise Pick clubs carry a real 53-man squad and their managers work the
+  // free agent pool, so the roster screens are back. What is left out is the
+  // draft (a manager takes a club, he does not draft one) and player trading
+  // between managers.
+  const FRANCHISE_PICK_HIDDEN = new Set(['/team-trade', '/live-draft'])
+  const visibleNavItems = isFranchisePick
+    ? bottomNavItems.filter((it) => !FRANCHISE_PICK_HIDDEN.has(it.path))
+    : bottomNavItems
+
+  const items = visibleNavItems.map((it) => ({
     label: it.label,
     icon: it.icon,
     active:

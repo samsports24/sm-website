@@ -645,14 +645,37 @@ const OnboardingWizard = () => {
     }
   }, [userTeam, navigate])
 
-  // The sport the user ALREADY chose during signup (SelectGame stored it as
-  // `selectedGame`). Map it to an onboarding sport key so we don't ask again.
+  // Which sport this wizard is setting up.
+  //
+  // This site IS the A.Football product. Somebody who clicks "Create League"
+  // here has already told us the sport by being here, so asking them to choose
+  // between A.Football and Soccer is a step that can only go wrong: pick the
+  // wrong one and they are bounced to a different domain.
+  //
+  // Order of preference:
+  //   1. ?sport=<key>  — an explicit request, used by cross-sport entry points
+  //   2. localStorage selectedGame — what they chose at signup
+  //   3. football — the default, because this is the A.Football front office
+  //
+  // ?pick=1 brings the chooser back, for the day we want a multi-sport hub
+  // again. Nothing else in the wizard changed: the soccer path still works if
+  // it is asked for by key.
   const SIGNUP_TO_SPORT = { football: 'football', eleven_fc: 'eleven_fc', soccer: 'eleven_fc' }
-  const rawSignupSport = typeof window !== 'undefined' ? (localStorage.getItem('selectedGame') || '') : ''
-  const mappedSignupSport = SIGNUP_TO_SPORT[rawSignupSport] || rawSignupSport
-  const signupSport = SPORTS.some((s) => s.key === mappedSignupSport && s.enabled) ? mappedSignupSport : ''
+  const search = typeof window !== 'undefined' ? window.location.search : ''
+  const params = new URLSearchParams(search)
+  const wantsPicker = params.get('pick') === '1'
+  const rawRequested =
+    params.get('sport') ||
+    (typeof window !== 'undefined' ? localStorage.getItem('selectedGame') || '' : '')
+  const mappedSignupSport = SIGNUP_TO_SPORT[rawRequested] || rawRequested
+  const resolved = SPORTS.some((s) => s.key === mappedSignupSport && s.enabled)
+    ? mappedSignupSport
+    : 'football'
+  const signupSport = wantsPicker ? '' : resolved
 
-  const [step, setStep] = useState(0) // 0 = pick sports, 1..N = setup each, last = done
+  // Start ON the setup step when the sport is already known, rather than
+  // rendering the chooser for one frame and then jumping off it.
+  const [step, setStep] = useState(signupSport ? 1 : 0) // 0 = pick sports, 1..N = setup each, last = done
   const [selectedSports, setSelectedSports] = useState(signupSport ? [signupSport] : [])
   const [currentSportIndex, setCurrentSportIndex] = useState(0)
   const [setupResults, setSetupResults] = useState({}) // { sportKey: { action, ... } }
@@ -662,13 +685,13 @@ const OnboardingWizard = () => {
   const autoSkippedRef = useRef(false)
   useEffect(() => {
     if (autoSkippedRef.current) return
-    if (step === 0 && signupSport) {
+    if (signupSport) {
       autoSkippedRef.current = true
       localStorage.setItem('selectedSports', JSON.stringify([signupSport]))
       setCurrentSportIndex(0)
-      setStep(1)
+      setStep((cur) => (cur === 0 ? 1 : cur))
     }
-  }, [step, signupSport])
+  }, [signupSport])
 
   const totalSteps = selectedSports.length + 2 // pick + N sports + done
 

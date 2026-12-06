@@ -88,10 +88,20 @@ const BuySampoints = () => {
   const location = useLocation()
   const fromRivals = location.state?.fromRivals || new URLSearchParams(location.search).get('from') === 'rivals'
 
-  const handleBuyClick = (grossPrice, mysampoints) => {
+  // J41: send the tier id, not a price. The NFL backend used to take
+  // `amount` and `mysampoints` as two unrelated body fields and charge and
+  // credit exactly what it was told, so a crafted request bought a hundred
+  // million SamPoints for fifty cents. It now prices from its own table.
+  //
+  // The pair is still accepted when both halves match a real tier, which is
+  // why this button kept working. The id is better: a price change on the
+  // server then just works, rather than silently refusing every purchase
+  // until this file is edited to match.
+  const handleBuyClick = (grossPrice, mysampoints, tierKey) => {
     const { net, vat } = calcVat(grossPrice)
+    const tierId = tierKey ? `rivals_${tierKey}` : undefined
     navigate('/select-buy-options', {
-      state: { myamount: grossPrice, mysampoints, fromRivals, netPrice: net, vatAmount: vat, vatRate: VAT_RATE },
+      state: { myamount: grossPrice, mysampoints, fromRivals, tierId, netPrice: net, vatAmount: vat, vatRate: VAT_RATE },
     })
   }
 
@@ -163,7 +173,7 @@ const BuySampoints = () => {
                 </div>
                 <button
                   className="bsp-card-btn"
-                  onClick={() => handleBuyClick(tier.price, tier.points)}
+                  onClick={() => handleBuyClick(tier.price, tier.points, tier.key)}
                 >
                   Purchase
                 </button>
